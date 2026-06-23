@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.dockerignore
+Dockerfile
+docker-compose.yml
+vendor/
+node_modules/
+npm-debug.log
+yarn-error.log
+storage/logs/*.log
+phpunit.xml
+tests/
