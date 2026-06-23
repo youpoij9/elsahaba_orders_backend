@@ -97,22 +97,24 @@ class OrderImportController extends Controller
                 $matchedProductId = $normalizedMap[$this->importService->normalizeArabic($cleanName)]->id;
                 $action           = 'use_existing';
             }
-            // ── Priority 3: fuzzy name match ───────────────────────────────
+            // ── Priority 3: fuzzy name match via MySQL FULLTEXT search ────────────
             else {
                 $candidates = DB::select(
-                    "SELECT id, name, similarity(name, ?) AS score
+                    "SELECT id, name,
+                            MATCH(name) AGAINST (? IN BOOLEAN MODE) AS score
                      FROM products
-                     WHERE is_active = true
+                     WHERE is_active = 1
+                       AND MATCH(name) AGAINST (? IN BOOLEAN MODE) > 0
                      ORDER BY score DESC LIMIT 5",
-                    [$cleanName]
+                    [$cleanName, $cleanName]
                 );
 
                 foreach ($candidates as $candidate) {
-                    if ($candidate->score > 0.3) {
+                    if ($candidate->score > 0) {
                         $suggestedMatches[] = [
                             'id'    => $candidate->id,
                             'name'  => $candidate->name,
-                            'score' => $candidate->score
+                            'score' => round($candidate->score, 4)
                         ];
                     }
                 }

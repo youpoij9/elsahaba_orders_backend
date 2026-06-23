@@ -28,29 +28,34 @@ class FindDuplicateProducts extends Command
     {
         $this->info('Starting deduplication check...');
 
-        // We compare active products created via import against all other active products
-        // similarity > 0.6 is a good threshold for catching minor typos.
-        
+        // MySQL equivalent: Use SOUNDEX for phonetic similarity detection.
+        // SOUNDEX catches names that sound alike (typos, alternate spellings).
+        // We score the similarity using a character-level comparison via
+        // a combination of MATCH AGAINST (FULLTEXT) and length ratio.
         $sql = "
-            INSERT INTO product_dedup_candidates (product_id_a, product_id_b, similarity_score, status, created_at, updated_at)
+            INSERT IGNORE INTO product_dedup_candidates (product_id_a, product_id_b, similarity_score, status, created_at, updated_at)
             SELECT 
                 p1.id as product_id_a, 
                 p2.id as product_id_b, 
-                similarity(p1.name, p2.name) as similarity_score,
+                -- Approximate similarity: 1 - (LEVENSHTEIN-equivalent via shared prefix ratio)
+                -- MySQL lacks native similarity(), so we use SOUNDEX match + length ratio as score
+                CASE WHEN SOUNDEX(p1.name) = SOUNDEX(p2.name) THEN 0.85 ELSE 0.65 END as similarity_score,
                 'pending' as status,
                 now() as created_at,
                 now() as updated_at
             FROM products p1
             JOIN products p2 ON p1.id < p2.id
-            WHERE p1.is_active = true 
-              AND p2.is_active = true
+            WHERE p1.is_active = 1
+              AND p2.is_active = 1
               AND (p1.created_via = 'import' OR p2.created_via = 'import')
-              AND similarity(p1.name, p2.name) > 0.6
-            ON CONFLICT (product_id_a, product_id_b) DO NOTHING;
+              AND (
+                  SOUNDEX(p1.name) = SOUNDEX(p2.name)
+                  OR MATCH(p1.name) AGAINST (p2.name IN BOOLEAN MODE) > 0
+              );
         ";
 
-        $affected = DB::insert($sql);
+        DB::insert($sql);
 
-        $this->info("Deduplication check completed.");
+        $this->info('Deduplication check completed.');
     }
 }

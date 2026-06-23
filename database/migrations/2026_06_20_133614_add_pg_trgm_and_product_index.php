@@ -12,8 +12,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement('CREATE EXTENSION IF NOT EXISTS pg_trgm;');
-        DB::statement('CREATE INDEX products_name_trgm_idx ON products USING gin (name gin_trgm_ops);');
+        // MySQL equivalent: FULLTEXT index enables fast text search on product names
+        DB::statement('ALTER TABLE products ADD FULLTEXT INDEX products_name_fulltext_idx (name);');
     }
 
     /**
@@ -21,7 +21,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement('DROP INDEX products_name_trgm_idx;');
-        DB::statement('DROP EXTENSION IF EXISTS pg_trgm;');
+        DB::statement('ALTER TABLE products DROP INDEX products_name_fulltext_idx;');
     }
 };
